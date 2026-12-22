@@ -66,6 +66,8 @@ type ConfiguredGroup struct {
 	Format         string
 	GenerateMips   []bool // parallel to Paths; per-file mip decision (profile policy OR source has mips)
 	MaxTextureSize int
+	ScalePercent   int
+	MinTextureSize int
 	Paths          []string
 	RelPaths       []string // parallel to Paths; non-empty element = VirtualRelPath for that asset
 	Widths         []int    // parallel to Paths; source texture width in pixels

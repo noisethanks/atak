@@ -19,11 +19,11 @@ import (
 // Used by summary/error UI to surface silent-fallback attribution — a success
 // via fallback is still a success, but the user should be able to see it.
 const (
-	FallbackBC7ToBC3      = "bc7-to-bc3"                  // texconv exit≠0 on BC7 → retried BC3
-	FallbackResize        = "compressonator-resize"       // compressonator can't -w/-h → routed to texconv
-	FallbackReaderGap     = "compressonator-reader-gap"   // compressonator DDS reader rejected → retried texconv
-	FallbackBlockAlign    = "block-align"                 // source dims not a multiple of 4 → resized so the engine's loader never re-encodes
-	FallbackChannelOrder  = "channel-order"               // 24-bit source → converted to RGBA first, because compressonator reads 24-bit with red and blue transposed
+	FallbackBC7ToBC3     = "bc7-to-bc3"                // texconv exit≠0 on BC7 → retried BC3
+	FallbackResize       = "compressonator-resize"     // profile scalePercent/maxTextureSize resized the file on purpose; the output is correct, not an encoder failure
+	FallbackReaderGap    = "compressonator-reader-gap" // compressonator DDS reader rejected → retried texconv
+	FallbackBlockAlign   = "block-align"               // source dims not a multiple of 4 → resized so the engine's loader never re-encodes
+	FallbackChannelOrder = "channel-order"             // 24-bit source → converted to RGBA first, because compressonator reads 24-bit with red and blue transposed
 )
 
 // FallbackLabel returns a human-readable label for a fallback reason.
@@ -32,7 +32,7 @@ func FallbackLabel(reason string) string {
 	case FallbackBC7ToBC3:
 		return "BC7 → BC3 (texconv encoder rejected BC7)"
 	case FallbackResize:
-		return "resized to fit maxTextureSize"
+		return "downscaled by profile size limits"
 	case FallbackReaderGap:
 		return "compressonator-bc7e → texconv (DDS reader gap)"
 	case FallbackBlockAlign:
@@ -71,7 +71,7 @@ func NewTexconvBackend(path string) *TexconvBackend { return &TexconvBackend{Pat
 func (b *TexconvBackend) Name() string { return "texconv" }
 
 func (b *TexconvBackend) Compress(ctx context.Context, job Job) CompressionResult {
-	r := Run(ctx, b.Path, job.Asset, job.Format, job.GenerateMips, job.MaxTextureSize, job.OutputDir)
+	r := Run(ctx, b.Path, job.Asset, job.Format, job.GenerateMips, job.sizeLimits(), job.OutputDir)
 	r.Backend = b.Name()
 	return r
 }
@@ -128,7 +128,7 @@ func (b *TexconvBackend) Resample(ctx context.Context, asset scan.Asset, width, 
 // outputDir must not be the source directory: texconv writes <stem>.dds there (always a
 // lowercase extension), which would overwrite the source. dispatch passes a staging dir and
 // names the final file itself.
-func Run(ctx context.Context, texconvPath string, asset scan.Asset, format string, generateMips bool, maxTextureSize int, outputDir string) CompressionResult {
+func Run(ctx context.Context, texconvPath string, asset scan.Asset, format string, generateMips bool, limits sizeLimits, outputDir string) CompressionResult {
 	before, _ := fileSize(asset.Path)
 
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
@@ -136,11 +136,11 @@ func Run(ctx context.Context, texconvPath string, asset scan.Asset, format strin
 	}
 
 	// texconv -w/-h are exact, not maximums, so planResize computes both axes
-	// explicitly: it holds the aspect ratio under a maxTextureSize budget and rounds
+	// explicitly: it holds the aspect ratio under the profile size limits and rounds
 	// a block-compressed target to a multiple of 4. A zero plan passes no -w/-h and
 	// leaves the source size alone. dispatch() uses the same function to decide
 	// whether compressonator can take the job at all, so the two can't disagree.
-	plan := planResize(asset, format, maxTextureSize)
+	plan := planResize(asset, format, limits)
 
 	actualFormat := format
 	success, stderr, runErr, after := runOnce(ctx, texconvPath, asset.Path, format, generateMips, plan.Width, plan.Height, outputDir)
@@ -178,6 +178,8 @@ func Run(ctx context.Context, texconvPath string, asset scan.Asset, format strin
 		fallback = FallbackBC7ToBC3
 	case plan.Aligned:
 		fallback = FallbackBlockAlign
+	case plan.needed():
+		fallback = FallbackResize
 	}
 	return CompressionResult{
 		Asset:          asset,
@@ -227,9 +229,9 @@ func texconvArgs(format string, generateMips bool, targetW, targetH int, outputD
 		"-f", format,
 		"-m", mips,
 		"-if", "CUBIC", // cubic interpolation for mip generation
-		"-gpu", "0",    // GPU accelerated compression, falls back to CPU if unavailable
-		"-y",           // overwrite
-		"-nologo",      // suppress header
+		"-gpu", "0", // GPU accelerated compression, falls back to CPU if unavailable
+		"-y",      // overwrite
+		"-nologo", // suppress header
 		"-o", outputDir,
 	}
 	if targetW > 0 {

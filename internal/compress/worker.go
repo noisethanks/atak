@@ -15,11 +15,17 @@ type Job struct {
 	Format         string
 	GenerateMips   bool
 	MaxTextureSize int
+	ScalePercent   int    // 0 and 100 both mean no scaling
+	MinTextureSize int    // see config.Profile.MinTextureSize
 	OutputDir      string // filepath.Dir(asset.Path) for in-place
 	// Mod output mode: when ModOutputDir is non-empty, output goes to
 	// filepath.Join(ModOutputDir, RelPath) instead of OutputDir.
 	ModOutputDir string // e.g. /mods/ATAK
 	RelPath      string // e.g. gamedata/textures/wpn/ak74.dds
+}
+
+func (j Job) sizeLimits() sizeLimits {
+	return sizeLimits{ScalePercent: j.ScalePercent, MinTextureSize: j.MinTextureSize, MaxTextureSize: j.MaxTextureSize}
 }
 
 // RunPool executes jobs concurrently using workerCount goroutines. Every job is

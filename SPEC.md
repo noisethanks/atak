@@ -337,19 +337,39 @@ See `profiles.json` at the repo root for current defaults, and
   separate rule and can still round a dimension up by as much as 3 pixels; see
   Block alignment below.
 
+  Applied after `scalePercent`, to the scaled size.
+
   Implementation: texconv's `-w` and `-h` flags set **exact** pixel dimensions,
   not maximums — passing one without the other would distort non-square
   textures, so both are always computed together, scaling by the larger axis
   so neither exceeds `maxTextureSize`. Guards: only resizes when at least one
   dimension actually exceeds the limit (never upscales), and only when both
-  source dimensions are known and nonzero (avoids divide-by-zero). See the
-  resize calculation in `internal/compress/texconv.go` for the exact
-  arithmetic — not duplicated here so the two can't drift apart.
+  source dimensions are known and nonzero (avoids divide-by-zero). See
+  `planResize` in `internal/compress/align.go` for the exact arithmetic.
 
   Recommended use: set on Sky, Terrain, Detail profiles for 4GB VRAM cards.
   Do NOT use on Weapon or Character textures — quality loss is visible up close.
   Do NOT use on cubemap/LOD textures (`*#small*`, `*cube#*`) — texconv handles
   these incorrectly with resize flags, producing files 30x larger than the input.
+
+- `scalePercent` — optional integer 1-100, default 100 (no scaling). Any other
+  value, including an explicit 0 or a non-integer, fails the profiles.json load
+  with an error that names the profile. Values are never clamped.
+- `minTextureSize` — optional integer, default 0. A texture whose larger source
+  dimension is at or below this is never downscaled, by either `scalePercent` or
+  `maxTextureSize`. Block alignment still applies. Negative values are a load
+  error.
+
+  **Order of operations** (`planResize`):
+  1. If the larger source dimension is at or below `minTextureSize`, skip steps
+     2 and 3.
+  2. `scalePercent`: `round(width * pct / 100)`, `round(height * pct / 100)`.
+  3. `maxTextureSize` caps the result of step 2, preserving aspect ratio.
+  4. No axis goes below 4, or below its source size if that is already under 4.
+  5. Block alignment (BCn targets).
+
+  The resize uses the existing path: texconv resamples, then the selected backend
+  encodes.
 
 - `exclude` — optional array of glob patterns. A file matching this profile's
   `patterns` **and** its `exclude` is **declined by this profile**, and matching

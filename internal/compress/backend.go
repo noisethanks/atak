@@ -35,8 +35,8 @@ const compressonatorLoadErrPattern = "Could not load source file"
 //
 //   - Pre-run gap: compressonator-bc7e has no `-w`/`-h` equivalent, so any file
 //     that needs an exact output size has to involve texconv rather than
-//     silently keeping its original size. Two rules put a file there — the
-//     MaxTextureSize budget, and block alignment for a BCn target whose source
+//     silently keeping its original size. Two kinds of rule put a file there —
+//     the profile size limits (scalePercent, maxTextureSize), and block alignment for a BCn target whose source
 //     dimensions are not a multiple of 4 (see planResize). A third rule sends a
 //     file down the same path for a different reason: a 24-bit source has to be
 //     widened to RGBA first, because compressonator reads 24-bit with red and
@@ -162,8 +162,8 @@ func resampleThenPrimary(ctx context.Context, primary, fallback Backend, job Job
 // prepassPlan reports what texconv has to do to a source before the primary
 // encoder reads it. A zero plan means the primary can take the file as it is.
 //
-// Two rules are about size and belong to planResize: the user's maxTextureSize
-// budget, and block alignment for a BCn target whose source is not a multiple of
+// The size rules belong to planResize: the profile's scalePercent and
+// maxTextureSize limits, and block alignment for a BCn target whose source is not a multiple of
 // 4. planResize owns both so dispatch and texconv's Run can never disagree about
 // the target.
 //
@@ -181,7 +181,7 @@ func resampleThenPrimary(ctx context.Context, primary, fallback Backend, job Job
 // the whole job goes to texconv instead, which is slower and correct. Failing
 // open here would hand the file straight back to the encoder that transposes it.
 func prepassPlan(primary Backend, job Job) resizePlan {
-	plan := planResize(job.Asset, job.Format, job.MaxTextureSize)
+	plan := planResize(job.Asset, job.Format, job.sizeLimits())
 	if transposes24Bit(primary.Name(), job.Asset.CurrentFmt) {
 		plan.Convert = true
 		if !plan.needed() {

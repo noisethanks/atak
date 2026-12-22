@@ -112,7 +112,7 @@ func TestPlanResize(t *testing.T) {
 
 	for _, tt := range tests {
 		asset := scan.Asset{Path: "/x.dds", Width: tt.w, Height: tt.h}
-		got := planResize(asset, tt.format, tt.maxTextureSize)
+		got := planResize(asset, tt.format, sizeLimits{MaxTextureSize: tt.maxTextureSize})
 		if got.Width != tt.wantW || got.Height != tt.wantH {
 			t.Errorf("%s: planResize(%dx%d, %s, max=%d) = %dx%d, want %dx%d",
 				tt.name, tt.w, tt.h, tt.format, tt.maxTextureSize, got.Width, got.Height, tt.wantW, tt.wantH)
@@ -138,7 +138,7 @@ func TestPlanResizeOutputIsAlwaysAligned(t *testing.T) {
 		for _, w := range dims {
 			for _, h := range dims {
 				asset := scan.Asset{Path: "/x.dds", Width: w, Height: h}
-				p := planResize(asset, "BC7_UNORM", maxTextureSize)
+				p := planResize(asset, "BC7_UNORM", sizeLimits{MaxTextureSize: maxTextureSize})
 				outW, outH := w, h
 				if p.needed() {
 					outW, outH = p.Width, p.Height

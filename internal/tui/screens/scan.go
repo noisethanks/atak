@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/bubbles/spinner"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/noisethanks/atak/internal/config"
 	"github.com/noisethanks/atak/internal/modlist"
 	"github.com/noisethanks/atak/internal/scan"
@@ -35,9 +35,9 @@ type ScanModel struct {
 	spinner spinner.Model
 	ctx     context.Context
 	cancel  context.CancelFunc
-	assets []scan.Asset
-	found  int
-	done   bool
+	assets  []scan.Asset
+	found   int
+	done    bool
 	err     string
 	width   int
 	height  int
@@ -71,7 +71,10 @@ func (m ScanModel) startScan() tea.Cmd {
 		}
 
 		profiles, excludePatterns, minFileSize, _, err := config.LoadProfiles()
-		if err != nil || len(profiles) == 0 {
+		if err != nil {
+			return scanCompleteMsg{err: err.Error()}
+		}
+		if len(profiles) == 0 {
 			return scanCompleteMsg{total: 0}
 		}
 
@@ -124,7 +127,10 @@ func (m ScanModel) startScan() tea.Cmd {
 func readNextAsset(ctx context.Context, ch <-chan scan.Asset, statsCh <-chan scan.Stats) tea.Msg {
 	select {
 	case <-ctx.Done():
-		go func() { for range ch {} }() // drain so walker goroutine exits
+		go func() {
+			for range ch {
+			}
+		}() // drain so walker goroutine exits
 		return scanCompleteMsg{}
 	case asset, ok := <-ch:
 		if !ok {

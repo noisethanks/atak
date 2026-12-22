@@ -41,7 +41,7 @@ func TestPlanResizeAgainstCorpus(t *testing.T) {
 		}
 
 		asset := scan.Asset{Path: path, Width: info.Width, Height: info.Height}
-		p := planResize(asset, "BC7_UNORM", 0)
+		p := planResize(asset, "BC7_UNORM", sizeLimits{})
 		outW, outH := info.Width, info.Height
 		if p.needed() {
 			outW, outH = p.Width, p.Height

@@ -21,6 +21,35 @@ type Profile struct {
 	Exclude        []string `json:"exclude,omitempty"`
 	GenerateMips   bool     `json:"generateMips,omitempty"`
 	MaxTextureSize int      `json:"maxTextureSize,omitempty"`
+	// ScalePercent downscales textures to this percentage of their source size.
+	// 1-100; a profile that omits it gets 100 (no scaling).
+	ScalePercent int `json:"scalePercent,omitempty"`
+	// MinTextureSize protects small textures: one whose larger dimension is at or
+	// below this is never downscaled. 0 protects nothing.
+	MinTextureSize int `json:"minTextureSize,omitempty"`
+}
+
+// UnmarshalJSON applies the scalePercent default and rejects out-of-range size
+// fields, naming the profile. The default is set before decoding, so an explicit
+// 0 is told apart from an omitted field and rejected.
+func (p *Profile) UnmarshalJSON(data []byte) error {
+	type plain Profile
+	v := plain{ScalePercent: 100}
+	if err := json.Unmarshal(data, &v); err != nil {
+		var id struct {
+			Name string `json:"name"`
+		}
+		_ = json.Unmarshal(data, &id)
+		return fmt.Errorf("profile %q: %w", id.Name, err)
+	}
+	if v.ScalePercent < 1 || v.ScalePercent > 100 {
+		return fmt.Errorf("profile %q: scalePercent must be an integer from 1 to 100, got %d", v.Name, v.ScalePercent)
+	}
+	if v.MinTextureSize < 0 {
+		return fmt.Errorf("profile %q: minTextureSize must be 0 or more, got %d", v.Name, v.MinTextureSize)
+	}
+	*p = Profile(v)
+	return nil
 }
 
 type profileFile struct {
@@ -266,7 +295,7 @@ func LoadProfiles() ([]Profile, []string, int, bool, error) {
 	}
 	var pf profileFile
 	if err := json.Unmarshal(data, &pf); err != nil {
-		return nil, nil, 0, false, err
+		return nil, nil, 0, false, fmt.Errorf("profiles.json: %w", err)
 	}
 	if pf.MinFileSizeBytes == 0 {
 		pf.MinFileSizeBytes = 1024

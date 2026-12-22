@@ -220,6 +220,8 @@ Controls which textures get compressed and how. Created on first run from embedd
 - `format` — compression format. See table above
 - `generateMips` — mip-chain **policy**, not an on/off switch. `true` forces a full chain — use for world textures (diffuse, normals, weapons, terrain, sky) that minify with distance. `false` **preserves the source's own choice**: a source that shipped mips (many flares, scope reticles) keeps its chain, one that didn't (most flat UI art) stays single-level. Set the `stripMipsWhenDisabled` config option to make `false` strip unconditionally instead
 - `maxTextureSize` — cap output resolution. `0` = no limit. Set to `1024` on sky/terrain profiles for 4GB VRAM cards. Textures smaller than this value are never scaled up to it. Block alignment is separate and can still round a dimension up by as much as 3 pixels
+- `scalePercent` — downscale to this percentage of the source size. Integer 1-100, default 100 (no scaling). Applied before `maxTextureSize`. See [Low VRAM](#low-vram)
+- `minTextureSize` — textures whose larger dimension is at or below this are never downscaled, by `scalePercent` or `maxTextureSize`. Default 0. Use it to protect small UI and icon textures
 - `patterns` — glob patterns matched against filename or full path
 - `exclude` — optional. A file matching this profile's `patterns` **and** its `exclude` is declined by this profile, and matching continues with later profiles. Use it to route exceptions elsewhere — Bump Maps declines `*scope*bump*` so scope lens bumps fall through to Scope Textures, which keeps every part of a scope under one profile. To drop a file outright, use the top-level `excludePatterns` instead
 
@@ -230,6 +232,52 @@ Controls which textures get compressed and how. Created on first run from embedd
 - **A trailing `/*` is recursive** — it covers the whole subtree, not just direct children. `*/textures/ui/SquareDOV/*` also excludes `textures/ui/SquareDOV/nested/file.dds`. A bare trailing `/` means the same thing, so `*/textures/ui/SquareDOV/` is equivalent
 - Matching is case-insensitive on all platforms
 - **Order matters — first match wins.** Put specific patterns before general ones
+
+---
+
+
+## Low VRAM
+
+Two per-profile fields in `profiles.json` shrink textures while ATAK compresses them. No default profile sets either one.
+
+- `scalePercent` scales width and height.
+- `minTextureSize` leaves any texture at or below that size (larger dimension) untouched.
+
+`scalePercent` applies first, then `maxTextureSize` caps the result. BC formats then round each dimension to a multiple of 4: up by default, or down when rounding up would pass `maxTextureSize`. Scaling never upscales and never goes below 4x4. Rounding up can make a file up to 3 pixels larger than its scaled size, and that is the only way output exceeds the source.
+
+**Terrain, sky and detail at 50%.** Add the two lines to the existing profiles. Keep the other fields as they are:
+
+```json
+{
+  "name": "Sky Textures",
+  "format": "BC7_UNORM",
+  "generateMips": true,
+  "scalePercent": 50,
+  "minTextureSize": 512,
+  "patterns": ["*/textures/sky/*"]
+}
+```
+
+```json
+{
+  "name": "Detail / Terrain",
+  "format": "BC7_UNORM",
+  "generateMips": true,
+  "scalePercent": 50,
+  "minTextureSize": 512,
+  "patterns": ["*/textures/detail/*", "*/textures/terrain/*"]
+}
+```
+
+The first matching profile wins. A terrain file that ends in `_bump` or `_diff` matches Bump Maps or Diffuse / Color, not Detail / Terrain. To scale those files too, move Sky Textures and Detail / Terrain above those profiles.
+
+**Characters and weapons:** do not add either field. They stay at full size.
+
+**UI:** never add `scalePercent` or `maxTextureSize` to UI Readables, Custom UI or UI / Icons. UI art is drawn at a fixed size, so downscaling is visible.
+
+**After you change these fields, delete your output folder** (for example `mods/ATAK/`) and run again. ATAK skips files that already exist there. In-place mode skips already-compressed files, so restore from backup first.
+
+**Alternative without recompression:** lower the texture quality setting in the game. It skips the top mip levels at load time, so it only affects textures that have mips. You can change it back at any time.
 
 ---
 

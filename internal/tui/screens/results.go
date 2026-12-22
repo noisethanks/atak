@@ -172,22 +172,19 @@ func (m ResultsModel) buildJobs(scope int, selectedProfile, selectedMod string) 
 	groups := m.groups
 	cfg := m.cfg
 	return func() tea.Msg {
-		profiles, _, _, _, _ := config.LoadProfiles()
-		mipsFor := func(name string) bool {
-			for _, p := range profiles {
-				if p.Name == name {
-					return p.GenerateMips
-				}
-			}
-			return true // default to mips on
+		// profiles.json may have been edited since the scan. Compressing without its
+		// size limits would write full-size output that later runs then skip.
+		profiles, _, _, _, err := config.LoadProfiles()
+		if err != nil {
+			return NavigateMsg{To: NavResults, Data: ScanResultData{ModlistError: "⚠ " + err.Error()}}
 		}
-		maxTextureSizeFor := func(name string) int {
+		profileFor := func(name string) config.Profile {
 			for _, p := range profiles {
 				if p.Name == name {
-					return p.MaxTextureSize
+					return p
 				}
 			}
-			return 0
+			return config.Profile{GenerateMips: true} // default to mips on
 		}
 
 		var filtered []AssetGroup
@@ -221,7 +218,7 @@ func (m ResultsModel) buildJobs(scope int, selectedProfile, selectedMod string) 
 
 		var configured []ConfiguredGroup
 		for _, g := range filtered {
-			profileMips := mipsFor(g.ProfileName)
+			profile := profileFor(g.ProfileName)
 			var paths, relPaths, formats []string
 			var widths, heights []int
 			var genMips []bool
@@ -235,13 +232,15 @@ func (m ResultsModel) buildJobs(scope int, selectedProfile, selectedMod string) 
 				// textures, but otherwise the source's own mip count decides, so a mipped
 				// flare or reticle keeps its chain while flat UI art stays single-level —
 				// unless StripMipsWhenDisabled makes generateMips:false authoritative.
-				genMips = append(genMips, compress.ShouldGenerateMips(profileMips, a.SourceMipCount, cfg.StripMipsWhenDisabled))
+				genMips = append(genMips, compress.ShouldGenerateMips(profile.GenerateMips, a.SourceMipCount, cfg.StripMipsWhenDisabled))
 			}
 			configured = append(configured, ConfiguredGroup{
 				ProfileName:    g.ProfileName,
 				Format:         g.SuggestedFmt,
 				GenerateMips:   genMips,
-				MaxTextureSize: maxTextureSizeFor(g.ProfileName),
+				MaxTextureSize: profile.MaxTextureSize,
+				ScalePercent:   profile.ScalePercent,
+				MinTextureSize: profile.MinTextureSize,
 				Paths:          paths,
 				RelPaths:       relPaths,
 				Widths:         widths,

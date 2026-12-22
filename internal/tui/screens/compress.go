@@ -254,6 +254,8 @@ func buildJobs(data CompressJobData) []compress.Job {
 				Format:         g.Format,
 				GenerateMips:   genMips,
 				MaxTextureSize: g.MaxTextureSize,
+				ScalePercent:   g.ScalePercent,
+				MinTextureSize: g.MinTextureSize,
 			}
 			if data.ModOutputDir != "" {
 				// Mod Output Mode: always set, even when this file has no RelPath, so
