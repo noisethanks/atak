@@ -1406,7 +1406,7 @@ This satisfies matyalatte's redistribution requirement — license notice is
 present in the distributed binary's about screen — and the Apache 2.0
 attribution requirement for bc7e.ispc.
 
-Version string injected at build time via `-ldflags "-X main.version=v0.1.0"`.
+Version string injected at build time via `-ldflags "-X main.version=v0.4.0"`.
 In development builds without the flag, version displays as `dev`.
 
 ---
@@ -1572,24 +1572,24 @@ go run ./main.go
 
 # Release — Linux x86-64, static
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-  -ldflags="-s -w -X main.version=v0.1.0" \
+  -ldflags="-s -w -X main.version=v0.4.0" \
   -o atak-linux ./main.go
 
 # Release — Windows x86-64
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
-  -ldflags="-s -w -X main.version=v0.1.0" \
+  -ldflags="-s -w -X main.version=v0.4.0" \
   -o atak-windows.exe ./main.go
 
 # Release — macOS Apple Silicon. Each darwin build embeds its own tool slices,
 # so the two outputs are not interchangeable. goreleaser names both `atak-macos`
 # inside separate archives; build them to distinct paths by hand.
 CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build \
-  -ldflags="-s -w -X main.version=v0.1.0" \
+  -ldflags="-s -w -X main.version=v0.4.0" \
   -o atak-macos-arm64 ./main.go
 
 # Release — macOS Intel
 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build \
-  -ldflags="-s -w -X main.version=v0.1.0" \
+  -ldflags="-s -w -X main.version=v0.4.0" \
   -o atak-macos-amd64 ./main.go
 
 # goreleaser handles all targets in CI — version injected from git tag

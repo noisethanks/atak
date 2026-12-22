@@ -308,7 +308,7 @@ go build -o atak-linux .
 Release build:
 ```bash
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-  -ldflags="-s -w -X main.version=v0.3.6" \
+  -ldflags="-s -w -X main.version=v0.4.0" \
   -o atak-linux .
 ```
 

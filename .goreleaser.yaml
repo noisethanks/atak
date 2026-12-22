@@ -49,8 +49,8 @@ builds:
 
 archives:
   - id: linux
-    builds: [linux]
-    format: tar.gz
+    ids: [linux]
+    formats: [tar.gz]
     name_template: "atak-{{.Version}}-linux-x64"
     files:
       - README.md
@@ -58,8 +58,8 @@ archives:
       - THIRD_PARTY_LICENSES.txt
 
   - id: windows
-    builds: [windows]
-    format: zip
+    ids: [windows]
+    formats: [zip]
     name_template: "atak-{{.Version}}-windows-x64"
     files:
       - README.md
@@ -67,8 +67,8 @@ archives:
       - THIRD_PARTY_LICENSES.txt
 
   - id: macos
-    builds: [macos]
-    format: tar.gz
+    ids: [macos]
+    formats: [tar.gz]
     name_template: "atak-{{.Version}}-macos-x64"
     files:
       - README.md
@@ -76,8 +76,8 @@ archives:
       - THIRD_PARTY_LICENSES.txt
 
   - id: macos-arm64
-    builds: [macos-arm64]
-    format: tar.gz
+    ids: [macos-arm64]
+    formats: [tar.gz]
     name_template: "atak-{{.Version}}-macos-arm64"
     files:
       - README.md
